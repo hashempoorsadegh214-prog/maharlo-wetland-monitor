@@ -81,7 +81,7 @@ jobs:
           print("Wetland BBOX:", bbox)
 
           # =====================================================
-          # دریافت Access Token
+          # دریافت توکن احراز هویت
           # =====================================================
           token_url = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
           token_response = requests.post(
@@ -103,10 +103,9 @@ jobs:
               "Authorization": f"Bearer {access_token}",
               "Content-Type": "application/json"
           }
-          print("Copernicus authentication OK")
 
           # =====================================================
-          # بازه ۳۰ روز گذشته و جست‌وجوی STAC
+          # جست‌وجوی تصاویر ۳۰ روز اخیر در STAC
           # =====================================================
           now = datetime.now(timezone.utc)
           start = now - timedelta(days=DAYS_BACK)
@@ -116,27 +115,19 @@ jobs:
               "collections": ["sentinel-2-l2a"],
               "datetime": f"{start.isoformat()}/{now.isoformat()}",
               "intersects": mapping(wetland),
-              "query": {
-                  "eo:cloud_cover": {"lte": MAX_CLOUD}
-              },
+              "query": {"eo:cloud_cover": {"lte": MAX_CLOUD}},
               "sortby": [{"field": "properties.datetime", "direction": "desc"}],
               "limit": 100
           }
 
           stac_response = requests.post(stac_url, json=stac_request, timeout=120)
           if stac_response.status_code != 200:
-              print(stac_response.text[:3000])
               raise Exception("STAC search failed.")
 
           features = stac_response.json().get("features", [])
           if not features:
-              raise Exception("در ۳۰ روز گذشته تصویر مناسب پیدا نشد.")
+              raise Exception("تصویر مناسب پیدا نشد.")
 
-          print("STAC results:", len(features))
-
-          # =====================================================
-          # فیلتر بهترین تصویر هر روز
-          # =====================================================
           by_day = {}
           for feature in features:
               props = feature.get("properties", {})
@@ -144,33 +135,26 @@ jobs:
               if not dt_val:
                   continue
               day = dt_val[:10]
-              try:
-                  cloud = float(props.get("eo:cloud_cover", 999.0))
-              except:
-                  cloud = 999.0
-
-              item = {
-                  "id": feature.get("id"),
-                  "datetime": dt_val,
-                  "date": day,
-                  "cloud_cover": cloud
-              }
+              cloud = float(props.get("eo:cloud_cover", 999.0))
               if day not in by_day or cloud < by_day[day]["cloud_cover"]:
-                  by_day[day] = item
+                  by_day[day] = {
+                      "id": feature.get("id"),
+                      "datetime": dt_val,
+                      "date": day,
+                      "cloud_cover": cloud
+                  }
 
           selected_days = sorted(by_day.values(), key=lambda x: x["date"], reverse=True)
-          print("Available image days:", len(selected_days))
 
-          # =====================================================
-          # محاسبه محدوده در UTM 39N
-          # =====================================================
+          # محدوده UTM 39N
           to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32639", always_xy=True).transform
           wetland_utm = shp_transform(to_utm, wetland)
           utm_min_x, utm_min_y, utm_max_x, utm_max_y = wetland_utm.bounds
 
           # =====================================================
-          # کدهای پردازش تصویر (Evalscript)
+          # اسکریپت‌های پردازش
           # =====================================================
+          # ۱. رنگ طبیعی RGB
           rgb_evalscript = """
           //VERSION=3
           function setup() {
@@ -180,15 +164,34 @@ jobs:
               };
           }
           function evaluatePixel(sample) {
-              return [
-                  2.5 * sample.B04,
-                  2.5 * sample.B03,
-                  2.5 * sample.B02
-              ];
+              return [2.5 * sample.B04, 2.5 * sample.B03, 2.5 * sample.B02];
           }
           """
 
-          # فرمول دقیق NDWI کوپرنیکوس به همراه حذف تداخل نمک و ابر با B11 و SCL
+          # ۲. لایه طیف بصری NDWI (مشابه اسکریپت کوپرنیکوس)
+          ndwi_viz_evalscript = """
+          //VERSION=3
+          function setup() {
+              return {
+                  input: ["B03", "B08", "dataMask"],
+                  output: { bands: 4 }
+              };
+          }
+          const ramp = [
+              [-0.8, 0x008000],
+              [0, 0xFFFFFF],
+              [0.8, 0x0000CC]
+          ];
+          let viz = new ColorRampVisualizer(ramp);
+
+          function evaluatePixel(sample) {
+              let val = (sample.B03 - sample.B08) / (sample.B03 + sample.B08 + 0.0001);
+              let imgVals = viz.process(val);
+              return [imgVals[0], imgVals[1], imgVals[2], sample.dataMask];
+          }
+          """
+
+          # ۳. لایه تحلیلی تفکیک آب و محاسبه مساحت
           water_evalscript = """
           //VERSION=3
           function setup() {
@@ -199,18 +202,10 @@ jobs:
           }
           function evaluatePixel(sample) {
               let scl = sample.SCL;
-
-              // حذف ابرها و سایه‌ها بر اساس طبقه‌بندی رسمی صحنه
               if (scl === 0 || scl === 1 || scl === 3 || scl === 8 || scl === 9 || scl === 10) {
                   return [0];
               }
-
-              // شاخص استاندارد NDWI: (سبز - مادون قرمز نزدیک) / (سبز + مادون قرمز نزدیک)
               let ndwi = (sample.B03 - sample.B08) / (sample.B03 + sample.B08 + 0.0001);
-
-              // شرط آب مهارلو:
-              // ۱. شاخص NDWI مثبت و بالا باشد (آب واقعی)
-              // ۲. باند SWIR (B11) پایین باشد (در نمک خشک و مرطوب B11 بسیار بالا است ولی آب آن را جذب می‌کند)
               if (ndwi > 0.10 && sample.B11 < 0.15) {
                   return [1];
               }
@@ -220,84 +215,62 @@ jobs:
 
           archive_items = []
 
-          # =====================================================
-          # پردازش تاریخ‌ها
-          # =====================================================
           for index, item in enumerate(selected_days, start=1):
               day = item["date"]
               cloud = item["cloud_cover"]
               day_start = day + "T00:00:00Z"
               day_end = day + "T23:59:59Z"
 
-              print(f"\n[{index}/{len(selected_days)}] DATE: {day} | CLOUD: {cloud}%")
+              print(f"Processing [{index}/{len(selected_days)}] {day}...")
 
               rgb_file = os.path.join(ARCHIVE_DIR, f"rgb_{day}.png")
+              ndwi_file = os.path.join(ARCHIVE_DIR, f"ndwi_{day}.png")
               water_file = os.path.join(ARCHIVE_DIR, f"water_{day}.png")
               water_tif = os.path.join(ARCHIVE_DIR, f"water_{day}.tif")
 
-              # ۱. دریافت تصویر طبیعی RGB
-              rgb_request = {
+              # ۱. دریافت تصویر RGB
+              req_rgb = {
                   "input": {
-                      "bounds": {
-                          "properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
-                          "bbox": bbox
-                      },
-                      "data": [{
-                          "type": "sentinel-2-l2a",
-                          "dataFilter": {
-                              "timeRange": {"from": day_start, "to": day_end},
-                              "mosaickingOrder": "leastCC"
-                          }
-                      }]
+                      "bounds": {"properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"}, "bbox": bbox},
+                      "data": [{"type": "sentinel-2-l2a", "dataFilter": {"timeRange": {"from": day_start, "to": day_end}, "mosaickingOrder": "leastCC"}}]
                   },
-                  "output": {
-                      "width": 1200,
-                      "height": 1200,
-                      "responses": [{"identifier": "default", "format": {"type": "image/png"}}]
-                  },
+                  "output": {"width": 1200, "height": 1200, "responses": [{"identifier": "default", "format": {"type": "image/png"}}]},
                   "evalscript": rgb_evalscript
               }
+              res = requests.post("https://sh.dataspace.copernicus.eu/process/v1", headers=headers, json=req_rgb, timeout=300)
+              if res.status_code == 200:
+                  with open(rgb_file, "wb") as f:
+                      f.write(res.content)
 
-              rgb_res = requests.post("https://sh.dataspace.copernicus.eu/process/v1", headers=headers, json=rgb_request, timeout=300)
-              if rgb_res.status_code != 200:
-                  print("RGB failed:", rgb_res.text[:800])
-                  continue
-
-              with open(rgb_file, "wb") as f:
-                  f.write(rgb_res.content)
-
-              # ۲. دریافت لایه آب با ابعاد و شبکه استاندارد UTM
-              water_request = {
+              # ۲. دریافت تصویر طیف رنگی NDWI
+              req_ndwi = {
                   "input": {
-                      "bounds": {
-                          "properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/32639"},
-                          "bbox": [utm_min_x, utm_min_y, utm_max_x, utm_max_y]
-                      },
-                      "data": [{
-                          "type": "sentinel-2-l2a",
-                          "dataFilter": {
-                              "timeRange": {"from": day_start, "to": day_end},
-                              "mosaickingOrder": "leastCC"
-                          }
-                      }]
+                      "bounds": {"properties": {"crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"}, "bbox": bbox},
+                      "data": [{"type": "sentinel-2-l2a", "dataFilter": {"timeRange": {"from": day_start, "to": day_end}, "mosaickingOrder": "leastCC"}}]
                   },
-                  "output": {
-                      "resx": WATER_PIXEL_SIZE,
-                      "resy": WATER_PIXEL_SIZE,
-                      "responses": [{"identifier": "default", "format": {"type": "image/tiff"}}]
+                  "output": {"width": 1200, "height": 1200, "responses": [{"identifier": "default", "format": {"type": "image/png"}}]},
+                  "evalscript": ndwi_viz_evalscript
+              }
+              res_ndwi = requests.post("https://sh.dataspace.copernicus.eu/process/v1", headers=headers, json=req_ndwi, timeout=300)
+              if res_ndwi.status_code == 200:
+                  with open(ndwi_file, "wb") as f:
+                      f.write(res_ndwi.content)
+
+              # ۳. دریافت رستر عددی برای محاسبه مساحت
+              req_water = {
+                  "input": {
+                      "bounds": {"properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/32639"}, "bbox": [utm_min_x, utm_min_y, utm_max_x, utm_max_y]},
+                      "data": [{"type": "sentinel-2-l2a", "dataFilter": {"timeRange": {"from": day_start, "to": day_end}, "mosaickingOrder": "leastCC"}}]
                   },
+                  "output": {"resx": WATER_PIXEL_SIZE, "resy": WATER_PIXEL_SIZE, "responses": [{"identifier": "default", "format": {"type": "image/tiff"}}]},
                   "evalscript": water_evalscript
               }
-
-              water_res = requests.post("https://sh.dataspace.copernicus.eu/process/v1", headers=headers, json=water_request, timeout=300)
-              if water_res.status_code != 200:
-                  print("Water processing failed:", water_res.text[:800])
+              res_water = requests.post("https://sh.dataspace.copernicus.eu/process/v1", headers=headers, json=req_water, timeout=300)
+              if res_water.status_code != 200:
                   continue
-
               with open(water_tif, "wb") as f:
-                  f.write(water_res.content)
+                  f.write(res_water.content)
 
-              # ۳. استخراج مختصات لبه‌های رستر به WGS84
               with rasterio.open(water_tif) as src:
                   water_array = src.read(1)
                   transform = src.transform
@@ -305,31 +278,20 @@ jobs:
                   w_min_lon, w_min_lat, w_max_lon, w_max_lat = transform_bounds(src.crs, "EPSG:4326", *src.bounds)
                   exact_water_bbox = [w_min_lon, w_min_lat, w_max_lon, w_max_lat]
 
-              # ۴. ماسک پلی‌گان بستر تالاب
               to_raster = Transformer.from_crs("EPSG:4326", raster_crs, always_xy=True).transform
               wetland_raster = shp_transform(to_raster, wetland)
-
-              inside_mask = geometry_mask(
-                  [wetland_raster],
-                  out_shape=water_array.shape,
-                  transform=transform,
-                  invert=True
-              )
+              inside_mask = geometry_mask([wetland_raster], out_shape=water_array.shape, transform=transform, invert=True)
 
               water_mask = (water_array == 1) & inside_mask
-
-              # ۵. محاسبه مساحت آب (هکتار)
               water_pixels = int(np.count_nonzero(water_mask))
-              water_area_m2 = water_pixels * WATER_PIXEL_SIZE * WATER_PIXEL_SIZE
-              water_area_ha = water_area_m2 / 10000.0
+              water_area_ha = (water_pixels * WATER_PIXEL_SIZE * WATER_PIXEL_SIZE) / 10000.0
 
-              # ۶. ساخت لایه شفاف آبی برای نمایش در Leaflet
+              # ساخت ماسک آب تک‌رنگ شفاف
               rgba = np.zeros((water_array.shape[0], water_array.shape[1], 4), dtype=np.uint8)
-              rgba[water_mask, 0] = 30    # R
-              rgba[water_mask, 1] = 120   # G
-              rgba[water_mask, 2] = 235   # B
-              rgba[water_mask, 3] = 210   # شفافیت Alpha
-
+              rgba[water_mask, 0] = 30
+              rgba[water_mask, 1] = 120
+              rgba[water_mask, 2] = 235
+              rgba[water_mask, 3] = 210
               Image.fromarray(rgba).save(water_file)
               os.remove(water_tif)
 
@@ -338,36 +300,32 @@ jobs:
                   "datetime": item["datetime"],
                   "cloud_cover": cloud,
                   "image": f"archive/rgb_{day}.png",
+                  "ndwi_image": f"archive/ndwi_{day}.png",
                   "water_image": f"archive/water_{day}.png",
                   "image_bbox": bbox,
                   "water_bbox": exact_water_bbox,
                   "water_pixels": water_pixels,
                   "water_area_ha": round(water_area_ha, 2)
               })
+              print(f"Area: {round(water_area_ha, 2)} ha")
 
-              print(f"-> VALIDATED WATER AREA: {round(water_area_ha, 2)} ha (Pixels: {water_pixels})")
-
-          # =====================================================
-          # ذخیره آرشیو نهایی
-          # =====================================================
           archive_items.sort(key=lambda x: x["date"], reverse=True)
-          archive = {
-              "updated_at": datetime.now(timezone.utc).isoformat(),
-              "period_days": DAYS_BACK,
-              "max_cloud": MAX_CLOUD,
-              "available_days": len(archive_items),
-              "items": archive_items
-          }
-
           with open(ARCHIVE_JSON, "w", encoding="utf-8") as f:
-              json.dump(archive, f, ensure_ascii=False, indent=2)
+              json.dump({
+                  "updated_at": datetime.now(timezone.utc).isoformat(),
+                  "period_days": DAYS_BACK,
+                  "max_cloud": MAX_CLOUD,
+                  "available_days": len(archive_items),
+                  "items": archive_items
+              }, f, ensure_ascii=False, indent=2)
 
           if archive_items:
               latest = archive_items[0]
               shutil.copyfile(os.path.join("data", latest["image"]), "data/maharlo_sentinel2.png")
+              shutil.copyfile(os.path.join("data", latest["ndwi_image"]), "data/maharlo_ndwi.png")
               shutil.copyfile(os.path.join("data", latest["water_image"]), "data/maharlo_water.png")
 
-          print("\n=== ARCHIVE UPDATED SUCCESSFULLY ===")
+          print("Done.")
           PY
 
       - name: Save archive
@@ -379,10 +337,10 @@ jobs:
             data/archive.json \
             data/archive \
             data/maharlo_sentinel2.png \
+            data/maharlo_ndwi.png \
             data/maharlo_water.png
 
           git diff --cached --quiet || \
-            git commit \
-            -m "Apply exact NDWI index and salt cutoff threshold for Maharloo"
+            git commit -m "Add NDWI visual spectrum layer and corrected water area"
 
           git push
