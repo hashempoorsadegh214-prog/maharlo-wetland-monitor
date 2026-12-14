@@ -71,6 +71,7 @@
             font-size: 29px;
             font-weight: bold;
             margin-top: 4px;
+            color: #0066ff;
         }
 
         .row {
@@ -100,20 +101,29 @@
             color: #555;
         }
 
-        .button {
-            width: 100%;
+        .button-group {
+            display: flex;
+            gap: 8px;
             margin-top: 12px;
-            padding: 10px;
-            border: none;
+        }
+
+        .button {
+            flex: 1;
+            padding: 9px 5px;
+            border: 1px solid #0066ff;
             border-radius: 8px;
-            background: #0066ff;
-            color: white;
+            background: white;
+            color: #0066ff;
             font-family: inherit;
+            font-size: 12px;
+            font-weight: bold;
             cursor: pointer;
+            transition: all 0.2s;
         }
 
         .button.active {
-            background: #0050b8;
+            background: #0066ff;
+            color: white;
         }
 
         .status {
@@ -123,6 +133,13 @@
 
         .error {
             color: #b42318;
+        }
+
+        .note {
+            font-size: 10px;
+            color: #777;
+            margin-top: 8px;
+            line-height: 1.4;
         }
 
         @media (max-width: 600px) {
@@ -147,24 +164,36 @@
 <div class="panel">
     <div class="title">پایش آبگیری تالاب</div>
     <div class="big-date" id="selectedDate">---</div>
-    <div class="water-title">میزان آبگیری</div>
+    <div class="water-title">برآورد مساحت پهنه آبی</div>
     <div class="water-value" id="waterArea">---</div>
     <div class="water-title">هکتار</div>
 
     <div class="row">
-        <span>پوشش ابر</span>
+        <span>پوشش ابر صحنه</span>
         <b id="cloud">---</b>
     </div>
 
     <input id="dateSlider" class="slider" type="range" min="0" max="0" value="0">
     <div id="dateLabels" class="slider-labels"></div>
 
-    <button id="waterButton" class="button" onclick="toggleWater()">
-        نمایش محدوده آب
-    </button>
+    <div class="button-group">
+        <button id="btnRgb" class="button active" onclick="setLayerMode('rgb')">
+            رنگ طبیعی (RGB)
+        </button>
+        <button id="btnWater" class="button" onclick="setLayerMode('water')">
+            ماسک آب
+        </button>
+        <button id="btnBoth" class="button" onclick="setLayerMode('both')">
+            ترکیبی (همپوشان)
+        </button>
+    </div>
 
     <div id="status" class="status">
         در حال بارگذاری...
+    </div>
+
+    <div class="note">
+        * مساحت بر اساس تلفیق شاخص‌های طیفی و حذف پیکسل‌های نامعتبر/ابر محاسبه شده و برای تالاب فصلی-نمکی بهینه‌سازی شده است.
     </div>
 </div>
 
@@ -172,7 +201,7 @@
 
 <script>
 /* =====================================================
-   نقشه
+   نقشه پایه
 ===================================================== */
 const map = L.map("map").setView([29.43, 52.82], 10);
 
@@ -180,20 +209,13 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
-/* =====================================================
-   متغیرها
-===================================================== */
 let wetlandLayer = null;
 let rgbLayer = null;
 let waterLayer = null;
 let archive = null;
 let selectedItem = null;
-let waterVisible = false;
-let wetlandBBox = null;
+let currentMode = "rgb"; // rgb | water | both
 
-/* =====================================================
-   مسیردهی درست فایل‌ها
-===================================================== */
 function resolveUrl(path) {
     if (!path) return "";
     if (path.startsWith("http") || path.startsWith("data/")) {
@@ -202,9 +224,6 @@ function resolveUrl(path) {
     return "data/" + path;
 }
 
-/* =====================================================
-   تاریخ شمسی
-===================================================== */
 function formatDate(dateString) {
     const date = new Date(dateString + "T00:00:00");
     return date.toLocaleDateString("fa-IR", {
@@ -214,22 +233,25 @@ function formatDate(dateString) {
     });
 }
 
-/* =====================================================
-   شروع برنامه
-===================================================== */
+function toLeafletBounds(bbox) {
+    if (!bbox || bbox.length < 4) return null;
+    return [
+        [bbox[1], bbox[0]],
+        [bbox[3], bbox[2]]
+    ];
+}
+
 async function start() {
     try {
         // ۱. خواندن مرز تالاب
         const geoResponse = await fetch("bestar_talab_maharlo.geojson?" + Date.now());
-        if (!geoResponse.ok) {
-            throw new Error("مرز تالاب پیدا نشد.");
-        }
+        if (!geoResponse.ok) throw new Error("مرز تالاب پیدا نشد.");
         const geojson = await geoResponse.json();
 
         wetlandLayer = L.geoJSON(geojson, {
             style: {
-                color: "#0066ff",
-                weight: 2.5,
+                color: "#0055ff",
+                weight: 2,
                 fillOpacity: 0
             }
         }).addTo(map);
@@ -237,26 +259,17 @@ async function start() {
         const bounds = wetlandLayer.getBounds();
         if (bounds.isValid()) {
             map.fitBounds(bounds, { padding: [25, 25] });
-            wetlandBBox = [
-                bounds.getWest(),
-                bounds.getSouth(),
-                bounds.getEast(),
-                bounds.getNorth()
-            ];
         }
 
-        // ۲. خواندن آرشیو
+        // ۲. خواندن آرشیو داده‌ها
         const archiveResponse = await fetch("data/archive.json?" + Date.now());
-        if (!archiveResponse.ok) {
-            throw new Error("آرشیو تصاویر پیدا نشد.");
-        }
+        if (!archiveResponse.ok) throw new Error("آرشیو داده‌ها یافت نشد.");
 
         archive = await archiveResponse.json();
         if (!archive.items || !archive.items.length) {
-            throw new Error("در ۳۰ روز گذشته تصویری ثبت نشده است.");
+            throw new Error("داده‌ای در ۳۰ روز گذشته موجود نیست.");
         }
 
-        // ۳. تنظیم اسلایدر
         const slider = document.getElementById("dateSlider");
         slider.max = archive.items.length - 1;
         slider.value = 0;
@@ -266,8 +279,6 @@ async function start() {
         });
 
         createDateLabels();
-
-        // ۴. نمایش جدیدترین تاریخ
         showItem(0);
 
     } catch (error) {
@@ -278,9 +289,6 @@ async function start() {
     }
 }
 
-/* =====================================================
-   برچسب تاریخ‌ها
-===================================================== */
 function createDateLabels() {
     const container = document.getElementById("dateLabels");
     container.innerHTML = "";
@@ -293,16 +301,11 @@ function createDateLabels() {
     });
 }
 
-/* =====================================================
-   نمایش آیتم انتخاب‌شده
-===================================================== */
 function showItem(index) {
     selectedItem = archive.items[index];
     if (!selectedItem) return;
 
-    // ثبت اطلاعات آماری
     document.getElementById("selectedDate").textContent = formatDate(selectedItem.date);
-
     document.getElementById("waterArea").textContent = Number(
         selectedItem.water_area_ha
     ).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
@@ -311,84 +314,58 @@ function showItem(index) {
         selectedItem.cloud_cover
     ).toFixed(1) + "%";
 
-    document.getElementById("status").textContent = "در حال بارگذاری تصویر...";
+    document.getElementById("status").textContent = "در حال نمایش لایه‌ها...";
 
-    // حذف لایه‌های قبلی
-    if (rgbLayer) {
-        map.removeLayer(rgbLayer);
-        rgbLayer = null;
-    }
-    if (waterLayer) {
-        map.removeLayer(waterLayer);
-        waterLayer = null;
-    }
+    // پاک‌سازی لایه‌های پیشین
+    if (rgbLayer) { map.removeLayer(rgbLayer); rgbLayer = null; }
+    if (waterLayer) { map.removeLayer(waterLayer); waterLayer = null; }
 
-    waterVisible = false;
-    const button = document.getElementById("waterButton");
-    button.textContent = "نمایش محدوده آب";
-    button.classList.remove("active");
-
-    // محاسبه محدوده تصویر (BBox)
-    const bbox = selectedItem.image_bbox || wetlandBBox;
-    const imageBounds = [
-        [bbox[1], bbox[0]],
-        [bbox[3], bbox[2]]
-    ];
+    // تنظیم دقیق مرز جغرافیایی بر اساس متادیتای خروجی
+    const rgbBounds = toLeafletBounds(selectedItem.image_bbox);
+    const waterBounds = toLeafletBounds(selectedItem.water_bbox || selectedItem.image_bbox);
 
     const rgbPath = resolveUrl(selectedItem.image);
     const waterPath = resolveUrl(selectedItem.water_image);
 
-    // لایه تصویر ماهواره‌ای RGB
-    rgbLayer = L.imageOverlay(rgbPath, imageBounds, {
-        opacity: 0.95
-    });
+    rgbLayer = L.imageOverlay(rgbPath, rgbBounds, { opacity: 0.95 });
+    waterLayer = L.imageOverlay(waterPath, waterBounds, { opacity: 0.80 });
 
-    // لایه محدوده آب
-    waterLayer = L.imageOverlay(waterPath, imageBounds, {
-        opacity: 0.85
-    });
-
-    rgbLayer.on("load", function () {
-        document.getElementById("status").textContent = "تصویر آماده است.";
-    });
-
-    rgbLayer.on("error", function () {
-        document.getElementById("status").textContent = "خطا در دریافت تصویر این تاریخ.";
-        document.getElementById("status").className = "status error";
-    });
-
-    rgbLayer.addTo(map);
+    updateLayerVisibility();
     wetlandLayer.bringToFront();
+
+    document.getElementById("status").textContent = "آماده نمایش.";
 }
 
-/* =====================================================
-   تغییر وضعیت لایه آب / تصویر ماهواره‌ای
-===================================================== */
-function toggleWater() {
-    if (!waterLayer || !rgbLayer) return;
+function setLayerMode(mode) {
+    currentMode = mode;
+    document.getElementById("btnRgb").classList.toggle("active", mode === "rgb");
+    document.getElementById("btnWater").classList.toggle("active", mode === "water");
+    document.getElementById("btnBoth").classList.toggle("active", mode === "both");
+    updateLayerVisibility();
+}
 
-    const button = document.getElementById("waterButton");
+function updateLayerVisibility() {
+    if (!rgbLayer || !waterLayer) return;
 
-    if (!waterVisible) {
-        map.removeLayer(rgbLayer);
-        waterLayer.addTo(map);
-        waterVisible = true;
-        button.textContent = "نمایش تصویر ماهواره‌ای";
-        button.classList.add("active");
-        document.getElementById("status").textContent = "محدوده آب شناسایی‌شده فعال است.";
-    } else {
-        map.removeLayer(waterLayer);
+    map.removeLayer(rgbLayer);
+    map.removeLayer(waterLayer);
+
+    if (currentMode === "rgb") {
+        rgbLayer.setOpacity(0.95);
         rgbLayer.addTo(map);
-        waterVisible = false;
-        button.textContent = "نمایش محدوده آب";
-        button.classList.remove("active");
-        document.getElementById("status").textContent = "تصویر ماهواره‌ای طبیعی فعال است.";
+    } else if (currentMode === "water") {
+        waterLayer.setOpacity(0.85);
+        waterLayer.addTo(map);
+    } else if (currentMode === "both") {
+        rgbLayer.setOpacity(0.85);
+        waterLayer.setOpacity(0.65);
+        rgbLayer.addTo(map);
+        waterLayer.addTo(map);
     }
 
-    wetlandLayer.bringToFront();
+    if (wetlandLayer) wetlandLayer.bringToFront();
 }
 
-// اجرا
 start();
 </script>
 
