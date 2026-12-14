@@ -25,349 +25,379 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
+            font-size: 22px;
             font-weight: bold;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
         }
 
         #map {
-            width: 100%;
+            width: 100vw;
             height: calc(100vh - 60px);
         }
 
         .panel {
             position: absolute;
-            top: 75px;
-            right: 15px;
+            top: 80px;
+            right: 20px;
             z-index: 1000;
-            width: 350px;
-            max-width: calc(100% - 30px);
-            background: white;
+            width: 360px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(4px);
+            border-radius: 14px;
             padding: 16px;
-            border-radius: 13px;
-            box-shadow: 0 3px 15px rgba(0, 0, 0, .20);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(0, 0, 0, 0.08);
         }
 
-        .title {
-            font-size: 18px;
+        .panel-title {
+            font-size: 17px;
             font-weight: bold;
-            margin-bottom: 12px;
+            text-align: center;
+            margin-bottom: 8px;
+            color: #222;
         }
 
-        .big-date {
-            text-align: center;
-            font-size: 20px;
+        .date-title {
+            font-size: 19px;
             font-weight: bold;
-            margin: 8px 0 12px;
-        }
-
-        .water-title {
             text-align: center;
-            font-size: 12px;
-            color: #555;
+            color: #111;
+            margin-bottom: 10px;
         }
 
-        .water-value {
+        .area-box {
             text-align: center;
-            font-size: 29px;
-            font-weight: bold;
-            margin-top: 4px;
-            color: #0066ff;
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
         }
 
-        .row {
-            display: flex;
-            justify-content: space-between;
-            border-bottom: 1px solid #eee;
-            padding: 6px 0;
+        .area-label {
             font-size: 13px;
+            color: #666;
+            margin-bottom: 4px;
         }
 
-        .slider {
-            width: 100%;
-            margin-top: 15px;
+        .area-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #0b63ce;
         }
 
-        .slider-labels {
+        .unit {
+            font-size: 13px;
+            color: #555;
+            margin-top: 2px;
+        }
+
+        .meta-row {
             display: flex;
             justify-content: space-between;
-            gap: 4px;
-            overflow-x: auto;
+            font-size: 13px;
+            color: #444;
             margin-top: 8px;
+            margin-bottom: 8px;
+            padding: 0 4px;
         }
 
-        .date-label {
-            white-space: nowrap;
-            font-size: 10px;
-            color: #555;
+        .slider-box {
+            margin-top: 10px;
         }
 
-        .button-group {
+        .slider-box input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .slider-dates {
             display: flex;
-            gap: 8px;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
             margin-top: 12px;
         }
 
-        .button {
-            flex: 1;
-            padding: 9px 5px;
-            border: 1px solid #0066ff;
-            border-radius: 8px;
+        .btn {
+            border: 1px solid #0b63ce;
             background: white;
-            color: #0066ff;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: bold;
+            color: #0b63ce;
+            padding: 7px 2px;
+            border-radius: 8px;
             cursor: pointer;
-            transition: all 0.2s;
+            font-size: 11px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            text-align: center;
         }
 
-        .button.active {
-            background: #0066ff;
+        .btn:hover {
+            background: #eef5ff;
+        }
+
+        .btn.active {
+            background: #0b63ce;
             color: white;
         }
 
-        .status {
-            margin-top: 8px;
+        .legend-box {
+            margin-top: 10px;
+            padding: 6px;
+            background: #f8fafc;
+            border-radius: 6px;
+            font-size: 11px;
+            display: none;
+        }
+
+        .legend-bar {
+            height: 12px;
+            background: linear-gradient(to right, #008000, #ffffff, #0000cc);
+            border-radius: 3px;
+            margin-bottom: 4px;
+        }
+
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            color: #444;
+        }
+
+        .status-box {
             font-size: 12px;
-        }
-
-        .error {
-            color: #b42318;
-        }
-
-        .note {
-            font-size: 10px;
-            color: #777;
+            color: #666;
             margin-top: 8px;
-            line-height: 1.4;
+            text-align: center;
         }
 
-        @media (max-width: 600px) {
-            .panel {
-                top: 70px;
-                right: 10px;
-                left: 10px;
-                width: auto;
-            }
+        .footer-note {
+            margin-top: 8px;
+            font-size: 11px;
+            color: #777;
+            text-align: justify;
+            line-height: 1.5;
+            border-top: 1px dashed #ddd;
+            padding-top: 6px;
         }
     </style>
 </head>
 
 <body>
+    <header>سامانه پایش تالاب مهارلو</header>
+    <div id="map"></div>
 
-<header>
-    سامانه پایش تالاب مهارلو
-</header>
+    <div class="panel">
+        <div class="panel-title">پایش آبگیری تالاب</div>
+        <div class="date-title" id="dateText">در حال بارگذاری...</div>
 
-<div id="map"></div>
+        <div class="area-box">
+            <div class="area-label">برآورد مساحت پهنه آبی</div>
+            <div class="area-value" id="areaValue">---</div>
+            <div class="unit">هکتار</div>
+        </div>
 
-<div class="panel">
-    <div class="title">پایش آبگیری تالاب</div>
-    <div class="big-date" id="selectedDate">---</div>
-    <div class="water-title">برآورد مساحت پهنه آبی</div>
-    <div class="water-value" id="waterArea">---</div>
-    <div class="water-title">هکتار</div>
+        <div class="meta-row">
+            <span>پوشش ابر صحنه:</span>
+            <strong id="cloudText">---</strong>
+        </div>
 
-    <div class="row">
-        <span>پوشش ابر صحنه</span>
-        <b id="cloud">---</b>
+        <div class="slider-box">
+            <input type="range" id="timeSlider" min="0" max="0" value="0" step="1">
+            <div class="slider-dates">
+                <span id="sliderEnd">---</span>
+                <span id="sliderStart">---</span>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button id="btnRgb" class="btn active">رنگ طبیعی (RGB)</button>
+            <button id="btnNdwi" class="btn">شاخص NDWI</button>
+            <button id="btnWater" class="btn">ماسک آب</button>
+        </div>
+
+        <div class="legend-box" id="ndwiLegend">
+            <div class="legend-bar"></div>
+            <div class="legend-labels">
+                <span>خشکی/پوشش گیاهی (-0.8)</span>
+                <span>مرز (0)</span>
+                <span>آب عمیق (+0.8)</span>
+            </div>
+        </div>
+
+        <div class="status-box" id="statusText">در حال آماده‌سازی نقشه...</div>
+        <div class="footer-note">
+            * محاسبه مساحت بر اساس شاخص NDWI و فیلتر بازتاب نمک‌زار انجام شده است.
+        </div>
     </div>
 
-    <input id="dateSlider" class="slider" type="range" min="0" max="0" value="0">
-    <div id="dateLabels" class="slider-labels"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([29.48, 52.82], 11);
 
-    <div class="button-group">
-        <button id="btnRgb" class="button active" onclick="setLayerMode('rgb')">
-            رنگ طبیعی (RGB)
-        </button>
-        <button id="btnWater" class="button" onclick="setLayerMode('water')">
-            ماسک آب
-        </button>
-        <button id="btnBoth" class="button" onclick="setLayerMode('both')">
-            ترکیبی (همپوشان)
-        </button>
-    </div>
-
-    <div id="status" class="status">
-        در حال بارگذاری...
-    </div>
-
-    <div class="note">
-        * مساحت بر اساس تلفیق شاخص‌های طیفی و حذف پیکسل‌های نامعتبر/ابر محاسبه شده و برای تالاب فصلی-نمکی بهینه‌سازی شده است.
-    </div>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<script>
-/* =====================================================
-   نقشه پایه
-===================================================== */
-const map = L.map("map").setView([29.43, 52.82], 10);
-
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenStreetMap contributors"
-}).addTo(map);
-
-let wetlandLayer = null;
-let rgbLayer = null;
-let waterLayer = null;
-let archive = null;
-let selectedItem = null;
-let currentMode = "rgb"; // rgb | water | both
-
-function resolveUrl(path) {
-    if (!path) return "";
-    if (path.startsWith("http") || path.startsWith("data/")) {
-        return path;
-    }
-    return "data/" + path;
-}
-
-function formatDate(dateString) {
-    const date = new Date(dateString + "T00:00:00");
-    return date.toLocaleDateString("fa-IR", {
-        year: "numeric",
-        month: "long",
-        day: "numeric"
-    });
-}
-
-function toLeafletBounds(bbox) {
-    if (!bbox || bbox.length < 4) return null;
-    return [
-        [bbox[1], bbox[0]],
-        [bbox[3], bbox[2]]
-    ];
-}
-
-async function start() {
-    try {
-        // ۱. خواندن مرز تالاب
-        const geoResponse = await fetch("bestar_talab_maharlo.geojson?" + Date.now());
-        if (!geoResponse.ok) throw new Error("مرز تالاب پیدا نشد.");
-        const geojson = await geoResponse.json();
-
-        wetlandLayer = L.geoJSON(geojson, {
-            style: {
-                color: "#0055ff",
-                weight: 2,
-                fillOpacity: 0
-            }
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap'
         }).addTo(map);
 
-        const bounds = wetlandLayer.getBounds();
-        if (bounds.isValid()) {
-            map.fitBounds(bounds, { padding: [25, 25] });
+        let wetlandLayer = null;
+        let rgbLayer = null;
+        let ndwiLayer = null;
+        let waterLayer = null;
+
+        let archiveData = [];
+        let currentIndex = 0;
+        let activeMode = 'rgb'; // 'rgb', 'ndwi', 'water'
+
+        const dateText = document.getElementById('dateText');
+        const areaValue = document.getElementById('areaValue');
+        const cloudText = document.getElementById('cloudText');
+        const timeSlider = document.getElementById('timeSlider');
+        const sliderStart = document.getElementById('sliderStart');
+        const sliderEnd = document.getElementById('sliderEnd');
+        const statusText = document.getElementById('statusText');
+        const ndwiLegend = document.getElementById('ndwiLegend');
+
+        const btnRgb = document.getElementById('btnRgb');
+        const btnNdwi = document.getElementById('btnNdwi');
+        const btnWater = document.getElementById('btnWater');
+
+        function toPersianDigits(n) {
+            const farsiDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            return n.toString().replace(/\d/g, x => farsiDigits[x]);
         }
 
-        // ۲. خواندن آرشیو داده‌ها
-        const archiveResponse = await fetch("data/archive.json?" + Date.now());
-        if (!archiveResponse.ok) throw new Error("آرشیو داده‌ها یافت نشد.");
-
-        archive = await archiveResponse.json();
-        if (!archive.items || !archive.items.length) {
-            throw new Error("داده‌ای در ۳۰ روز گذشته موجود نیست.");
+        function formatNumber(num) {
+            if (num === null || num === undefined || isNaN(num)) return '---';
+            const parts = Number(num).toLocaleString('en-US', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1
+            }).split('.');
+            return toPersianDigits(parts[0]) + (parts[1] ? '٫' + toPersianDigits(parts[1]) : '');
         }
 
-        const slider = document.getElementById("dateSlider");
-        slider.max = archive.items.length - 1;
-        slider.value = 0;
+        function toPersianDate(dateStr) {
+            try {
+                const parts = dateStr.split('-');
+                const d = new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2]));
+                const f = new Intl.DateTimeFormat('fa-IR', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                    timeZone: 'UTC'
+                }).format(d);
+                return f;
+            } catch (e) {
+                return dateStr;
+            }
+        }
 
-        slider.addEventListener("input", function () {
-            showItem(Number(this.value));
+        function bboxToLatLngBounds(bbox) {
+            return [
+                [bbox[1], bbox[0]],
+                [bbox[3], bbox[2]]
+            ];
+        }
+
+        function updateButtons() {
+            btnRgb.className = 'btn' + (activeMode === 'rgb' ? ' active' : '');
+            btnNdwi.className = 'btn' + (activeMode === 'ndwi' ? ' active' : '');
+            btnWater.className = 'btn' + (activeMode === 'water' ? ' active' : '');
+            ndwiLegend.style.display = (activeMode === 'ndwi') ? 'block' : 'none';
+        }
+
+        function applyLayers(item) {
+            if (rgbLayer) { map.removeLayer(rgbLayer); rgbLayer = null; }
+            if (ndwiLayer) { map.removeLayer(ndwiLayer); ndwiLayer = null; }
+            if (waterLayer) { map.removeLayer(waterLayer); waterLayer = null; }
+
+            const imageBounds = bboxToLatLngBounds(item.image_bbox);
+            const waterBounds = bboxToLatLngBounds(item.water_bbox);
+
+            if (activeMode === 'rgb') {
+                rgbLayer = L.imageOverlay(`data/${item.image}`, imageBounds, { opacity: 1.0 }).addTo(map);
+            } else if (activeMode === 'ndwi') {
+                if (item.ndwi_image) {
+                    ndwiLayer = L.imageOverlay(`data/${item.ndwi_image}`, imageBounds, { opacity: 0.9 }).addTo(map);
+                }
+            } else if (activeMode === 'water') {
+                rgbLayer = L.imageOverlay(`data/${item.image}`, imageBounds, { opacity: 0.75 }).addTo(map);
+                waterLayer = L.imageOverlay(`data/${item.water_image}`, waterBounds, { opacity: 0.85 }).addTo(map);
+            }
+
+            if (wetlandLayer) {
+                wetlandLayer.bringToFront();
+            }
+        }
+
+        function renderIndex(index) {
+            if (!archiveData.length) return;
+            const item = archiveData[index];
+            currentIndex = index;
+
+            dateText.innerText = toPersianDate(item.date);
+            areaValue.innerText = formatNumber(item.water_area_ha);
+            cloudText.innerText = toPersianDigits(item.cloud_cover.toFixed(1)) + '%';
+            timeSlider.value = index;
+
+            applyLayers(item);
+            statusText.innerText = 'آماده نمایش.';
+        }
+
+        btnRgb.onclick = () => { activeMode = 'rgb'; updateButtons(); renderIndex(currentIndex); };
+        btnNdwi.onclick = () => { activeMode = 'ndwi'; updateButtons(); renderIndex(currentIndex); };
+        btnWater.onclick = () => { activeMode = 'water'; updateButtons(); renderIndex(currentIndex); };
+
+        timeSlider.addEventListener('input', (e) => {
+            renderIndex(parseInt(e.target.value, 10));
         });
 
-        createDateLabels();
-        showItem(0);
+        // بارگذاری مرز تالاب
+        fetch('bestar_talab_maharlo.geojson')
+            .then(res => res.json())
+            .then(data => {
+                wetlandLayer = L.geoJSON(data, {
+                    style: {
+                        color: '#0055ff',
+                        weight: 2,
+                        fillColor: '#3388ff',
+                        fillOpacity: 0.05,
+                        dashArray: '4, 4'
+                    }
+                }).addTo(map);
+                map.fitBounds(wetlandLayer.getBounds());
+            })
+            .catch(err => console.error("Error loading geojson:", err));
 
-    } catch (error) {
-        console.error(error);
-        const statusEl = document.getElementById("status");
-        statusEl.textContent = error.message;
-        statusEl.className = "status error";
-    }
-}
+        // بارگذاری آرشیو
+        fetch('data/archive.json')
+            .then(res => res.json())
+            .then(data => {
+                archiveData = data.items || [];
+                if (!archiveData.length) {
+                    statusText.innerText = 'داده‌ای در آرشیو یافت نشد.';
+                    return;
+                }
+                timeSlider.min = 0;
+                timeSlider.max = archiveData.length - 1;
+                timeSlider.value = 0;
 
-function createDateLabels() {
-    const container = document.getElementById("dateLabels");
-    container.innerHTML = "";
+                sliderEnd.innerText = toPersianDate(archiveData[archiveData.length - 1].date);
+                sliderStart.innerText = toPersianDate(archiveData[0].date);
 
-    archive.items.slice().reverse().forEach(item => {
-        const label = document.createElement("span");
-        label.className = "date-label";
-        label.textContent = formatDate(item.date);
-        container.appendChild(label);
-    });
-}
-
-function showItem(index) {
-    selectedItem = archive.items[index];
-    if (!selectedItem) return;
-
-    document.getElementById("selectedDate").textContent = formatDate(selectedItem.date);
-    document.getElementById("waterArea").textContent = Number(
-        selectedItem.water_area_ha
-    ).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
-
-    document.getElementById("cloud").textContent = Number(
-        selectedItem.cloud_cover
-    ).toFixed(1) + "%";
-
-    document.getElementById("status").textContent = "در حال نمایش لایه‌ها...";
-
-    // پاک‌سازی لایه‌های پیشین
-    if (rgbLayer) { map.removeLayer(rgbLayer); rgbLayer = null; }
-    if (waterLayer) { map.removeLayer(waterLayer); waterLayer = null; }
-
-    // تنظیم دقیق مرز جغرافیایی بر اساس متادیتای خروجی
-    const rgbBounds = toLeafletBounds(selectedItem.image_bbox);
-    const waterBounds = toLeafletBounds(selectedItem.water_bbox || selectedItem.image_bbox);
-
-    const rgbPath = resolveUrl(selectedItem.image);
-    const waterPath = resolveUrl(selectedItem.water_image);
-
-    rgbLayer = L.imageOverlay(rgbPath, rgbBounds, { opacity: 0.95 });
-    waterLayer = L.imageOverlay(waterPath, waterBounds, { opacity: 0.80 });
-
-    updateLayerVisibility();
-    wetlandLayer.bringToFront();
-
-    document.getElementById("status").textContent = "آماده نمایش.";
-}
-
-function setLayerMode(mode) {
-    currentMode = mode;
-    document.getElementById("btnRgb").classList.toggle("active", mode === "rgb");
-    document.getElementById("btnWater").classList.toggle("active", mode === "water");
-    document.getElementById("btnBoth").classList.toggle("active", mode === "both");
-    updateLayerVisibility();
-}
-
-function updateLayerVisibility() {
-    if (!rgbLayer || !waterLayer) return;
-
-    map.removeLayer(rgbLayer);
-    map.removeLayer(waterLayer);
-
-    if (currentMode === "rgb") {
-        rgbLayer.setOpacity(0.95);
-        rgbLayer.addTo(map);
-    } else if (currentMode === "water") {
-        waterLayer.setOpacity(0.85);
-        waterLayer.addTo(map);
-    } else if (currentMode === "both") {
-        rgbLayer.setOpacity(0.85);
-        waterLayer.setOpacity(0.65);
-        rgbLayer.addTo(map);
-        waterLayer.addTo(map);
-    }
-
-    if (wetlandLayer) wetlandLayer.bringToFront();
-}
-
-start();
-</script>
-
+                updateButtons();
+                renderIndex(0);
+            })
+            .catch(err => {
+                statusText.innerText = 'خطا در دریافت فایل آرشیو.';
+                console.error(err);
+            });
+    </script>
 </body>
 </html>
