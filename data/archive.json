@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-15T13:47:32.625074+00:00",
+  "updated_at": "2026-12-16T08:25:09.340911+00:00",
   "period_days": 30,
   "max_cloud": 20,
-  "available_days": 8,
+  "available_days": 7,
   "items": [
     {
       "date": "2026-12-11",
@@ -157,28 +157,6 @@
       ],
       "water_pixels": 45245,
       "water_area_ha": 1809.8
-    },
-    {
-      "date": "2026-11-16",
-      "datetime": "2026-11-16T07:01:41.025000Z",
-      "cloud_cover": 0.0,
-      "image": "archive/rgb_2026-11-16.png",
-      "ndwi_image": "archive/ndwi_2026-11-16.png",
-      "water_image": "archive/water_2026-11-16.png",
-      "image_bbox": [
-        52.67413057000009,
-        29.292010746000038,
-        52.967500549000064,
-        29.565711701000094
-      ],
-      "water_bbox": [
-        52.6708999822762,
-        29.291715957579157,
-        52.97258928640306,
-        29.56617831339189
-      ],
-      "water_pixels": 0,
-      "water_area_ha": 0.0
     }
   ]
 }
