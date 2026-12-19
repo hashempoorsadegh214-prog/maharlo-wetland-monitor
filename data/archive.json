@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T11:38:33.536558+00:00",
+  "updated_at": "2026-12-19T16:40:05.571571+00:00",
   "period_days": 30,
   "max_cloud": 20,
   "available_days": 9,
@@ -23,8 +23,8 @@
         52.97258928640306,
         29.56617831339189
       ],
-      "water_pixels": 0,
-      "water_area_ha": 0.0
+      "water_pixels": 261081,
+      "water_area_ha": 10443.24
     },
     {
       "date": "2026-12-18",
